@@ -1,0 +1,17 @@
+[Ll]ibrary/
+[Tt]emp/
+Logs/
+UserSettings/
+obj/
+*.csproj
+*.sln
+*.user
+*.log
+*.tgz
+*.zip
+.env*
+OPENAI_APPLICATION.md
+.DS_Store
+.vs/
+.idea/
+__pycache__/

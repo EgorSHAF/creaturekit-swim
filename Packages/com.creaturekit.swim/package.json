@@ -1,0 +1,21 @@
+{
+  "name": "com.creaturekit.swim",
+  "version": "0.1.0-preview.1",
+  "displayName": "CreatureKit Swim",
+  "description": "Distance-aware swimming and turn follow-through for hierarchical bone chains.",
+  "unity": "6000.6",
+  "license": "MIT",
+  "keywords": [
+    "procedural",
+    "animation",
+    "swimming",
+    "rigging"
+  ],
+  "samples": [
+    {
+      "displayName": "Reef Lab",
+      "description": "Two procedural, asset-free rigs with independent motion.",
+      "path": "Samples~/Reef"
+    }
+  ]
+}

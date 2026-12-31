@@ -1,0 +1,80 @@
+using UnityEngine;
+using UnityEditor;
+using UnityEditor.SceneManagement;
+using UnityEditor.PackageManager.UI;
+using System.Linq;
+using System.IO;
+using CreatureKit.Swim;
+using System;
+
+[InitializeOnLoad]
+public static class Trial
+{
+    const string Key="KitValidation";
+    static double start;
+    static Vector3[] initial;
+    static float peak;
+    static int frames;
+    static Trial()
+    {
+        EditorApplication.playModeStateChanged += state => {
+            int index=SessionState.GetInt(Key,-1);
+            if(index<0)return;
+            if(state==PlayModeStateChange.EnteredPlayMode)
+            {
+                start=EditorApplication.timeSinceStartup;
+                EditorApplication.update+=Tick;
+            }
+            if(state==PlayModeStateChange.EnteredEditMode)
+            {
+                if(index==1){SessionState.EraseInt(Key);EditorApplication.Exit(0);}
+                else EditorApplication.delayCall+=()=>Open(1);
+            }
+        };
+    }
+    static void Tick()
+    {
+        if(EditorApplication.timeSinceStartup-start>45){EditorApplication.Exit(3);return;}
+        var rigs=UnityEngine.Object.FindObjectsByType<SwimRig>().OrderBy(x=>x.name).ToArray();
+        if(rigs.Length != 1+SessionState.GetInt(Key,-1) || rigs.Any(x=>!x.IsBound))return;
+        if(initial==null)initial=rigs.Select(x=>x.tip.position).ToArray();
+        peak=Mathf.Max(peak,rigs.Select((x,i)=>Vector3.Distance(x.tip.position,initial[i])).Min());
+        frames++;
+        if(frames>25&&peak>.06f){
+            Debug.Log($"KIT_PLAY rigs={rigs.Length} frames={frames} minTip={peak}");
+            EditorApplication.update-=Tick;
+            EditorApplication.isPlaying=false;
+        }
+    }
+    static void Open(int index)
+    {
+        var path=Directory.GetFiles("Assets",index==0?"FirstSwim.unity":"Compare.unity",SearchOption.AllDirectories).Single();
+        EditorSceneManager.OpenScene(path);
+        SessionState.SetInt(Key,index);
+        double ready=EditorApplication.timeSinceStartup+2;
+        void Begin()
+        {
+            if(EditorApplication.timeSinceStartup<ready||EditorApplication.isUpdating)return;
+            EditorApplication.update-=Begin;
+            EditorApplication.isPlaying=true;
+        }
+        EditorApplication.update+=Begin;
+    }
+    public static void Play()
+    {
+        double ready = EditorApplication.timeSinceStartup + 4;
+        void WaitForEditor()
+        {
+            if(EditorApplication.isUpdating || EditorApplication.isCompiling || EditorApplication.timeSinceStartup<ready)return;
+            EditorApplication.update-=WaitForEditor;
+            Open(0);
+        }
+        EditorApplication.update+=WaitForEditor;
+    }
+    public static void Import()
+    {
+        var sample=Sample.FindByPackage("com.creaturekit.swim","0.1.0-preview.1").Single();
+        if(!sample.Import(Sample.ImportOptions.HideImportWindow)) throw new Exception("UPM import failed");
+        Debug.Log("KIT_IMPORT "+sample.importPath);
+    }
+}
