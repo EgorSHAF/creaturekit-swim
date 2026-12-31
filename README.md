@@ -6,6 +6,8 @@
 
 *Rendered in Unity from the included Compare scene. The upper rig has 10 transforms, the lower one 19. The two swimmers use different stiffness profiles and the same water-relative speed in body lengths per second.*
 
+[Download the Unity package](https://github.com/EgorSHAF/creaturekit-swim/releases/download/v0.1.0-preview.1/com.creaturekit.swim-0.1.0-preview.1.tgz) · [Install from Git](#install) · [Test results](docs/TESTING.md) · [Report a rig setup](https://github.com/EgorSHAF/creaturekit-swim/issues/new?template=field-report.md)
+
 ## When to use it
 
 For Unity developers with a skinned model, a movement controller and no matching swim clips. Keep navigation, buoyancy and collision on the moving root. CreatureKit rotates the visual chain and leaves movement to your own code. The same solver can drive a custom renderer without a GameObject hierarchy.
@@ -22,7 +24,7 @@ In Unity, open **Window → Package Management → Package Manager**. Choose **+
 https://github.com/EgorSHAF/creaturekit-swim.git?path=/Packages/com.creaturekit.swim#v0.1.0-preview.1
 ```
 
-For offline work, unpack the release archive or clone the repository. Select **Install package from disk** and pick `Packages/com.creaturekit.swim/package.json`. If your scripts use assembly definitions, add a reference to `CreatureKit.Swim`.
+To install the downloaded `.tgz`, choose **Install package from tarball** and select the file directly. From a repository clone, choose **Install package from disk** and pick `Packages/com.creaturekit.swim/package.json`. If your scripts use assembly definitions, add a reference to `CreatureKit.Swim`.
 
 ## Try the included rigs
 
