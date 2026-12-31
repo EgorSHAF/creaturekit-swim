@@ -10,14 +10,16 @@ Choose a continuous chain starting behind the head. This example used seven rota
 |---|---|
 | Stroke | Whole Body |
 | Bend Axis | Y |
-| Curvature | 258° across the chain |
-| Tail Degrees / Tail Bias | 54° / 1.42 |
-| Cycles Along Body | 0.78 |
-| Beats Per Second | 1.297 at full speed |
+| Curvature | 310° across the chain |
+| Tail Degrees / Tail Bias | 60° / 1.38 |
+| Cycles Along Body | 0.68 |
+| Beats Per Second | 1.179 at full speed |
 | Idle Fraction | 0.13 |
 | Follow Seconds / Turn Limit | 0.36 s / 64° |
 
-Drive speed from 0.5 to 0.96 chain lengths per second, turning gently while rolling up to 6°. The camera follows the moving root. Each 4.8 s pass covers 2.56 world units and five beats. Capture used a 0.01 s step and recorded every fourth frame at 800 × 400. The recorded root-relative tail endpoint differed by less than 0.000002 world units at the seam.
+Drive speed from 0.73 to 0.95 chain lengths per second, turning gently while rolling up to 5°. The camera follows the moving root. Each 4.8 s pass covers 2.94 world units and five beats. Capture used a 0.01 s step and recorded every fourth frame at 800 × 400. The recorded root-relative tail endpoint differed by less than 0.000002 world units at the seam.
+
+The camera looks down across the spine. Each captured frame draws the mesh baked at that simulation step. In root space the tip moved from −0.244 to +0.247 along the lateral axis while the middle pivot ranged from −0.088 to +0.092. This isolates bending from a rigid turn of the entire model.
 
 ## Branches
 
