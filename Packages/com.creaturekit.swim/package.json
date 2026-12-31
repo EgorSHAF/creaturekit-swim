@@ -1,6 +1,6 @@
 {
   "name": "com.creaturekit.swim",
-  "version": "0.1.0-preview.1",
+  "version": "0.2.0-preview.1",
   "displayName": "CreatureKit Swim",
   "description": "Distance-aware swimming and turn follow-through for hierarchical bone chains.",
   "unity": "6000.6",

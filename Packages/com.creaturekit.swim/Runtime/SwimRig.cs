@@ -14,12 +14,22 @@ namespace CreatureKit.Swim
         public SwimSettings settings = SwimSettings.Default;
         [Tooltip("Normal to the swimming plane, relative to this object.")]
         public Vector3 bendAxis = Vector3.up;
+        [Tooltip("Classic keeps preview 1 behavior. The other strokes retain world-space history.")]
+        public Stroke stroke;
+        [Range(30, 360)] public float curvature = 210;
+        public Fin[] fins = Array.Empty<Fin>();
         public bool automatic = true;
         [Range(0, 1)] public float phaseOffset;
         public float Length { get; private set; }
         public bool IsBound => chain != null;
 
         Transform[] chain;
+        Wake wake;
+        Stroke boundStroke;
+        Quaternion[] neutral, finRest;
+        Fin[] boundFins;
+        Vector3[] localAxes;
+        public float Phase => wake == null ? solver.Phase : wake.Phase;
         Quaternion[] rest;
         float[] distance;
         readonly SwimSolver solver = new SwimSolver();
@@ -63,6 +73,20 @@ namespace CreatureKit.Swim
             if (!(bendAxis.sqrMagnitude > .000001f && bendAxis.sqrMagnitude < float.MaxValue))
             { error = "Choose a nonzero bend axis."; return false; }
             if (!TryTrace(transform, first, tip, out var bones, out error)) return false;
+            if (stroke != Stroke.Classic)
+            {
+                if (!(curvature >= 30 && curvature <= 360)) { error = "Curvature must be 30 to 360."; return false; }
+                var span = (tip.position - first.position).normalized;
+                if (Vector3.Cross(transform.TransformDirection(bendAxis.normalized), span).sqrMagnitude < .001f)
+                { error = "Check the spine endpoints and bend axis."; return false; }
+            }
+            if (fins != null)
+            {
+                var used = new HashSet<Transform>();
+                foreach (var fin in fins)
+                    if (!fin.Valid || !fin.bone.IsChildOf(transform) || tip.IsChildOf(fin.bone) || !used.Add(fin.bone))
+                    { error = "Use unique fin bones off the spine, with a nonzero axis and valid angles."; return false; }
+            }
             var axis = transform.TransformDirection(bendAxis.normalized);
             for (int i = 1; i < bones.Length; i++)
                 if (Vector3.Cross(axis, (bones[i].position - bones[i-1].position).normalized).sqrMagnitude > .001f)
@@ -85,6 +109,20 @@ namespace CreatureKit.Swim
                 distance[i] = Length;
             }
             for (int i = 0; i < rest.Length; i++) distance[i] /= Length;
+            boundStroke = stroke;
+            var inverse = Quaternion.Inverse(transform.rotation);
+            neutral = new Quaternion[rest.Length];
+            for (int i = 0; i < neutral.Length; ++i) neutral[i] = inverse * chain[i].rotation;
+            wake = stroke == Stroke.Classic ? null : new Wake(transform, chain);
+            boundFins = fins == null ? Array.Empty<Fin>() : (Fin[])fins.Clone();
+            finRest = new Quaternion[boundFins.Length];
+            localAxes = new Vector3[boundFins.Length];
+            for (int i = 0; i < boundFins.Length; i++)
+            {
+                var f = boundFins[i];
+                finRest[i] = f.bone.localRotation;
+                localAxes[i] = f.bone.parent.InverseTransformDirection(transform.TransformDirection(f.axis.normalized));
+            }
             ResetMotion();
             return true;
         }
@@ -94,6 +132,7 @@ namespace CreatureKit.Swim
             lastPosition = transform.position;
             lastRotation = transform.rotation;
             solver.Reset(phaseOffset);
+            wake?.Reset(this);
         }
 
         public void Restore()
@@ -101,6 +140,10 @@ namespace CreatureKit.Swim
             if (!IsBound) return;
             for (int i = 0; i < rest.Length; i++)
                 if (chain[i]) chain[i].localRotation = rest[i];
+            for (int i = 0; i < boundFins.Length; i++)
+                if (boundFins[i].bone) boundFins[i].bone.localRotation = finRest[i];
+            boundFins = null;
+            wake = null;
             chain = null;
             Length = 0;
         }
@@ -108,7 +151,35 @@ namespace CreatureKit.Swim
         public void Evaluate(float seconds, float worldSpeed, float yawRate)
         {
             if (!IsBound) throw new InvalidOperationException("Bind the rig first.");
-            solver.Step(settings, seconds, worldSpeed / Length, yawRate);
+            if (stroke != boundStroke && !Bind(out var reason)) throw new InvalidOperationException(reason);
+            float pace = worldSpeed / Length;
+            if (wake == null)
+            {
+                solver.Step(settings, seconds, pace, yawRate);
+                ApplyClassic();
+            }
+            else
+            {
+                if (!settings.IsValid || !(seconds >= 0 && seconds < float.MaxValue) ||
+                    !(pace >= 0 && pace < float.MaxValue) || !(Mathf.Abs(yawRate) < float.MaxValue))
+                    throw new ArgumentOutOfRangeException("Invalid swim input.");
+                wake.Advance(this, distance, seconds, pace, yawRate);
+                var rotation = transform.rotation;
+                for (int i = 0; i < rest.Length; ++i)
+                    chain[i].rotation = wake.Offset(i) * rotation * neutral[i];
+            }
+            float steer = wake == null ? Mathf.Clamp(yawRate / 105, -1, 1) : wake.Steering;
+            for (int i = 0; i < boundFins.Length; ++i)
+            {
+                var fin = boundFins[i];
+                float beat = Mathf.Sin(2 * Mathf.PI * (Phase - fin.delay));
+                float amount = fin.degrees * beat / (1 + Mathf.Clamp01(pace)) + fin.steering * steer;
+                fin.bone.localRotation = Quaternion.AngleAxis(amount, localAxes[i]) * finRest[i];
+            }
+        }
+
+        void ApplyClassic()
+        {
             Vector3 axis = transform.TransformDirection(bendAxis.normalized);
             float previous = 0;
             for (int i = 0; i < rest.Length; i++)

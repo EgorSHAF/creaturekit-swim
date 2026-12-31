@@ -135,6 +135,7 @@ namespace CreatureKit.Examples
             skin.localBounds=new Bounds(Vector3.zero,Vector3.one*12);
             var rig=obj.AddComponent<SwimRig>();
             rig.automatic=false;
+            rig.stroke=slender?Stroke.WholeBody:Stroke.TailDriven;
             rig.first=bones[0];
             rig.tip=bones[count-1];
             rig.settings.tailBias=slender?1.12f:2.9f;

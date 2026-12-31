@@ -51,6 +51,10 @@ with tempfile.TemporaryDirectory(prefix='swim-preview-') as tmp:
         print('Running',name,flush=True)
         status = subprocess.run(cmd,timeout=600)
         log = path.read_text(encoding='utf-8',errors='replace')
+        if name == 'tests' and status.returncode and results.exists():
+            for case in ET.parse(results).iter('test-case'):
+                if case.get('result') == 'Failed':
+                    print(case.get('name'), case.findtext('failure/message'))
         if status.returncode or 'Exception:' in log or 'error CS' in log:
             print('\n'.join(line for line in log.splitlines()
                             if 'Exception:' in line or 'error CS' in line)[-1600:])
@@ -67,7 +71,11 @@ with tempfile.TemporaryDirectory(prefix='swim-preview-') as tmp:
         print('Verified Git install:', tag, expected, flush=True)
     run('tests','-nographics','-runTests','-testPlatform','EditMode','-testResults',str(results))
     result = ET.parse(results).getroot()
-    assert result.get('result')=='Passed' and int(result.get('passed'))>=16
+    if result.get('result') != 'Passed' or int(result.get('passed')) < 22:
+        for case in result.iter('test-case'):
+            if case.get('result') == 'Failed':
+                print(case.get('name'), case.findtext('failure/message'))
+        raise RuntimeError('Expected the complete preview suite to pass.')
     print('Edit Mode passes:',result.get('passed'))
     log = run('play','-executeMethod','Trial.Play')
     for count in (1,2):

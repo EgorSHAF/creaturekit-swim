@@ -160,6 +160,92 @@ namespace CreatureKit.Swim.Tests
             Assert.IsFalse(float.IsNaN(rig.tip.position.x));
         }
 
+        [Test] public void LateralDisplacementLeavesAWake()
+        {
+            rig.settings.tailDegrees = 0;
+            rig.stroke = Stroke.WholeBody;
+            Assert.IsTrue(rig.Bind(out _));
+            rig.transform.position = Vector3.right * .12f;
+            rig.Evaluate(.04f, 1, 0);
+            Assert.Less(rig.tip.position.x, .08f);
+            Assert.AreEqual(.8f, Vector3.Distance(mid.position, rig.tip.position), .00001f);
+            for (int i = 0; i < 250; i++) rig.Evaluate(.02f, 0, 0);
+            Assert.AreEqual(.12f, rig.tip.position.x, .001f);
+        }
+
+        [Test] public void PitchAndRollPreserveRootAndLengths()
+        {
+            rig.stroke = Stroke.TailDriven;
+            Assert.IsTrue(rig.Bind(out _));
+            for (int i = 1; i < 90; ++i)
+            {
+                var target = Quaternion.Euler(i * .6f, i, i * .3f);
+                rig.transform.rotation = target;
+                rig.UpdateFromRoot(.016f);
+                Assert.Less(Quaternion.Angle(target,rig.transform.rotation),.08f);
+                Assert.AreEqual(.2f, Vector3.Distance(rig.first.position,mid.position), .00001f);
+                Assert.AreEqual(.8f, Vector3.Distance(mid.position,rig.tip.position),.00001f);
+            }
+        }
+
+        [Test] public void SteeringReversesAndTeleportResets()
+        {
+            rig.stroke = Stroke.WholeBody;
+            rig.settings.tailDegrees = 0;
+            Assert.IsTrue(rig.Bind(out _));
+            for (int i = 0; i < 90; i++) rig.Evaluate(.02f,0,85);
+            Assert.Greater(rig.tip.position.x,.2f);
+            for (int i = 0; i < 120; i++) rig.Evaluate(.02f,0,-85);
+            Assert.Less(rig.tip.position.x,-.2f);
+            rig.transform.position = Vector3.up * 10;
+            rig.UpdateFromRoot(.02f);
+            Assert.AreEqual(0,rig.tip.position.x,.001f);
+        }
+
+        [Test] public void FinsMoveAndRestore()
+        {
+            var fin = Child(mid,.08f);
+            fin.localRotation = Quaternion.Euler(12,6,0);
+            var baseline = fin.localRotation;
+            rig.fins = new[] { new Fin {bone=fin,axis=Vector3.forward,degrees=14,delay=.25f} };
+            rig.stroke = Stroke.WholeBody;
+            Assert.IsTrue(rig.Bind(out _));
+            rig.Evaluate(.02f,.2f,0);
+            Assert.Greater(Quaternion.Angle(fin.localRotation,baseline), 5);
+            rig.Restore();
+            Assert.Less(Quaternion.Angle(fin.localRotation,baseline), .05f);
+        }
+
+        [Test] public void RejectsDuplicateAndSpineFinTargets()
+        {
+            var fin = new Fin {bone=mid,axis=Vector3.forward};
+            rig.fins = new[] {fin};
+            Assert.IsFalse(rig.Bind(out _));
+            fin.bone = Child(mid,1);
+            rig.fins = new[] {fin,fin};
+            Assert.IsFalse(rig.Bind(out _));
+        }
+
+        [Test] public void MovingTurnAgreesAt60And144Hz()
+        {
+            rig.stroke = Stroke.WholeBody;
+            Vector3 Run(int hz)
+            {
+                rig.Restore();
+                rig.transform.SetPositionAndRotation(Vector3.zero, Quaternion.identity);
+                Assert.IsTrue(rig.Bind(out _));
+                for (int i = 1; i <= 2 * hz; i++)
+                {
+                    float t = (float)i / hz;
+                    rig.transform.position = new Vector3(.3f * Mathf.Sin(t*3),0,t*.7f);
+                    rig.transform.rotation = Quaternion.Euler(0, 30 * Mathf.Cos(t * 3) - 30, 0);
+                    rig.UpdateFromRoot(1f / hz);
+                }
+                return rig.tip.position;
+            }
+            Assert.Less(Vector3.Distance(Run(60),Run(144)), .025f);
+        }
+
         [Test] public void PrefabKeepsReferencesAndRefusesOverwrite()
         {
             string path = AssetDatabase.GenerateUniqueAssetPath("Assets/SwimTest.prefab");

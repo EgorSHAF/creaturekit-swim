@@ -73,7 +73,9 @@ public static class Trial
     }
     public static void Import()
     {
-        var sample=Sample.FindByPackage("com.creaturekit.swim","0.1.0-preview.1").Single();
+        var pkg=UnityEditor.PackageManager.PackageInfo.FindForAssembly(typeof(SwimRig).Assembly);
+        if(pkg==null || pkg.name!="com.creaturekit.swim")throw new Exception("Missing CreatureKit package");
+        var sample=Sample.FindByPackage(pkg.name,pkg.version).Single();
         if(!sample.Import(Sample.ImportOptions.HideImportWindow)) throw new Exception("UPM import failed");
         Debug.Log("KIT_IMPORT "+sample.importPath);
     }
